@@ -1,0 +1,3 @@
+let worker=null,pending=null;
+export function readImage(data,progress,choice){if(pending)throw Error('Model is already running');worker??=new Worker(new URL('./model-worker.mjs',import.meta.url),{type:'module'});return new Promise((resolve,reject)=>{pending={resolve,reject};worker.onmessage=e=>{const m=e.data;if(m.type==='progress'){progress(m.progress);return}pending=null;if(m.type==='error')reject(Error(m.message));else resolve(m.output)};worker.onerror=e=>{pending=null;worker?.terminate();worker=null;reject(Error(e.message||'Model worker failed'))};worker.postMessage({data,choice})})}
+export function cancelInference(){const p=pending;pending=null;worker?.terminate();worker=null;p?.reject(Error('Model run cancelled'))}
