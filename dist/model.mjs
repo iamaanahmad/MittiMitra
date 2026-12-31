@@ -12,16 +12,17 @@ export async function extract(fileOrUrl, progress, choice='small'){
  if(currentId!==id || !model || !processor){
   if(model) {await model.dispose(); model=null;}
   currentId=null;
-  const opts={device:navigator.gpu?'webgpu':'wasm',dtype:choice==='qwen'?{decoder_model_merged:'q4',embed_tokens:'q8',vision_encoder:'q8'}:'q4',progress_callback:progress};
+  let adapter=null;try{adapter=await navigator.gpu?.requestAdapter()}catch{}
+  const opts={device:adapter?'webgpu':'wasm',dtype:choice==='qwen'?{decoder_model_merged:'q4',embed_tokens:'q8',vision_encoder:'q8'}:'q4',progress_callback:progress};
   progress({status:'loading'});
   processor=await engine.AutoProcessor.from_pretrained(id,{progress_callback:progress});
   const cls=choice==='qwen'?engine.Qwen2VLForConditionalGeneration:engine.Idefics3ForConditionalGeneration;
-  model=await cls.from_pretrained(id,opts); currentId=id;
+  try{model=await cls.from_pretrained(id,opts)}catch(error){if(opts.device!=='webgpu')throw error;progress({status:'loading'});model=await cls.from_pretrained(id,{...opts,device:'wasm'})} currentId=id;
  }
  progress({status:'reading'});
  const image=await engine.RawImage.read(fileOrUrl);
  const text=processor.apply_chat_template([{role:'user',content:[{type:'image'},{type:'text',text:prompt}]}],{add_generation_prompt:true});
- const inputs=await processor(text,[image]);
+ const inputs=await processor(text,image);
  const output=await model.generate({...inputs,max_new_tokens:360,do_sample:false});
  return processor.batch_decode(output.slice(null,[inputs.input_ids.dims.at(-1),null]),{skip_special_tokens:true})[0];
 }
