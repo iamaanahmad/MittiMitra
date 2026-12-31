@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {FIXTURE,inspect,calculate,parseExtraction,ACRE_TO_HA} from '../dist/core.mjs';
+const x=()=>structuredClone(FIXTURE);
+test('one acre, option A only',()=>{let r=calculate(x(),0,1,'acre',true);assert.equal(r.length,2);assert.equal(r[0].quantity,100*ACRE_TO_HA);assert.equal(r[1].product,'DAP')});
+test('no summation of alternatives',()=>{let r=calculate(x(),1,2,'ha',true);assert.equal(r.length,2);assert.equal(r[0].quantity,240);assert.equal(r[1].product,'SSP')});
+test('reject absent verification',()=>assert.throws(()=>calculate(x(),0,1,'ha',false)));
+test('reject no alternative',()=>assert.throws(()=>calculate(x(),-1,1,'ha',true)));
+test('village-average rejected',()=>{let d=x();d.basis='village-average';assert.throws(()=>inspect(d))});
+test('unknown basis rejected',()=>{let d=x();d.basis='unknown';assert.throws(()=>inspect(d))});
+test('no conversion for bigha',()=>assert.throws(()=>calculate(x(),0,1,'bigha',true)));
+test('bad area and unsupported rates',()=>{assert.throws(()=>calculate(x(),0,0,'ha',true));let d=x();d.alternatives[0].rows[0].rate=null;assert.throws(()=>inspect(d))});
+test('unknown unit rejected',()=>{let d=x();d.alternatives[0].rows[0].unit='unknown';assert.throws(()=>inspect(d))});
+test('kg/acre conversion',()=>{let d=x();d.alternatives[0].rows[0].unit='kg/acre';assert.equal(calculate(d,0,1,'acre',true)[0].quantity,100)});
+test('duplicate product refused',()=>{let d=x();d.alternatives[0].rows.push(d.alternatives[0].rows[0]);assert.throws(()=>inspect(d))});
+test('malformed model output refused',()=>assert.throws(()=>parseExtraction('I think 100 kg')));
+test('valid JSON parsed, no inference fabricated',()=>assert.deepEqual(parseExtraction(JSON.stringify(x())),x()));
